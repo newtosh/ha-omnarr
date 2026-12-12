@@ -1,0 +1,163 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Omnarr",
+        "description": "Use a dedicated Omnarr user such as ha-bridge. The URL may be the server root or a subpath such as /omnarr.",
+        "data": {
+          "base_url": "URL",
+          "username": "Username",
+          "password": "Password",
+          "verify_ssl": "Verify SSL certificate",
+          "scan_interval": "Scan interval"
+        },
+        "data_description": {
+          "base_url": "Omnarr base URL, including a subpath when Omnarr is not hosted at the root. Example: https://omnarr.example.com/omnarr",
+          "username": "Omnarr username for the Home Assistant bridge account.",
+          "verify_ssl": "Turn off only for a certificate Home Assistant cannot verify.",
+          "scan_interval": "How often to poll Omnarr, in seconds."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Reauthenticate Omnarr",
+        "description": "The saved Omnarr password was rejected. Login failures are limited to 8 every 5 minutes.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to Omnarr. Check the URL, including a subpath such as /omnarr.",
+      "invalid_auth": "Invalid username or password.",
+      "rate_limited": "Too many login attempts. Wait 5 minutes, then try again.",
+      "unknown": "Unexpected error from Omnarr."
+    },
+    "abort": {
+      "already_configured": "This Omnarr server is already configured.",
+      "reauth_successful": "Reauthentication successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Omnarr options",
+        "data": {
+          "scan_interval": "Scan interval"
+        },
+        "data_description": {
+          "scan_interval": "How often to poll Omnarr, in seconds."
+        }
+      }
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "reachable": {
+        "name": "Reachable"
+      }
+    },
+    "sensor": {
+      "version": {
+        "name": "Version"
+      },
+      "pending_requests": {
+        "name": "Pending requests"
+      },
+      "wanted": {
+        "name": "Wanted"
+      },
+      "activity": {
+        "name": "Recent activity"
+      }
+    }
+  },
+  "services": {
+    "search": {
+      "name": "Search",
+      "description": "Search the Omnarr library (GET /api/search).",
+      "fields": {
+        "query": {
+          "name": "Query",
+          "description": "Search text. Sent as the q parameter."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Omnarr instance. Required when more than one is set up."
+        },
+        "kind": {
+          "name": "Media type",
+          "description": "Comma-separated kinds, for example movie, show, book, game, or comic."
+        },
+        "format": {
+          "name": "Format",
+          "description": "Format facet, for example ebook or audiobook."
+        },
+        "genre": {
+          "name": "Genre"
+        },
+        "author": {
+          "name": "Author"
+        },
+        "limit": {
+          "name": "Limit",
+          "description": "Maximum results, from 1 to 500."
+        }
+      }
+    },
+    "request": {
+      "name": "Request",
+      "description": "Submit a confirmed movie, TV, game, book download, or wanted-list request.",
+      "fields": {
+        "request_type": {
+          "name": "Request type",
+          "description": "screen (POST /api/request/screen), game (POST /api/request/game), book (POST /api/request/book/download), or wanted (POST /api/wanted)."
+        },
+        "entry_id": {
+          "name": "Config entry",
+          "description": "Omnarr instance. Required when more than one is set up."
+        },
+        "kind": {
+          "name": "Kind",
+          "description": "movie or tv. show is accepted and sent as tv. Used by screen requests."
+        },
+        "tmdb": {
+          "name": "TMDB id",
+          "description": "Numeric TMDB id. Required for screen requests."
+        },
+        "title": {
+          "name": "Title"
+        },
+        "game": {
+          "name": "Game",
+          "description": "Game title. Required for game requests."
+        },
+        "platform": {
+          "name": "Platform",
+          "description": "Platform name. Required for game requests."
+        },
+        "format": {
+          "name": "Format",
+          "description": "ebook, audiobook, or comic. Required for wanted requests."
+        },
+        "work": {
+          "name": "Work id",
+          "description": "Omnarr work id. Wanted requests need this or a title."
+        },
+        "author": {
+          "name": "Author"
+        },
+        "provider": {
+          "name": "Provider"
+        },
+        "book_id": {
+          "name": "Book id"
+        },
+        "release": {
+          "name": "Release",
+          "description": "Book download release object. Must include source and source_id."
+        }
+      }
+    }
+  }
+}

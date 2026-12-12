@@ -1,0 +1,89 @@
+search:
+  fields:
+    query:
+      required: true
+      example: Dune
+      selector:
+        text:
+    entry_id:
+      selector:
+        text:
+    kind:
+      example: book
+      selector:
+        text:
+    format:
+      example: ebook
+      selector:
+        text:
+    genre:
+      selector:
+        text:
+    author:
+      selector:
+        text:
+    limit:
+      example: 20
+      selector:
+        number:
+          min: 1
+          max: 500
+          mode: box
+
+request:
+  fields:
+    request_type:
+      required: true
+      selector:
+        select:
+          options:
+            - screen
+            - game
+            - book
+            - wanted
+    entry_id:
+      selector:
+        text:
+    kind:
+      selector:
+        select:
+          options:
+            - movie
+            - tv
+            - show
+    tmdb:
+      example: "550"
+      selector:
+        text:
+    title:
+      selector:
+        text:
+    game:
+      selector:
+        text:
+    platform:
+      example: Nintendo 64
+      selector:
+        text:
+    format:
+      selector:
+        select:
+          options:
+            - ebook
+            - audiobook
+            - comic
+    work:
+      selector:
+        text:
+    author:
+      selector:
+        text:
+    provider:
+      selector:
+        text:
+    book_id:
+      selector:
+        text:
+    release:
+      selector:
+        object:
