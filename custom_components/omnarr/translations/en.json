@@ -12,7 +12,7 @@
           "scan_interval": "Scan interval"
         },
         "data_description": {
-          "base_url": "Omnarr base URL, including a subpath when Omnarr is not hosted at the root. Example: https://omnarr.example.com/omnarr",
+          "base_url": "Omnarr base URL, including a subpath when Omnarr is not hosted at the root. Example: omnarr.example.com/omnarr",
           "username": "Omnarr username for the Home Assistant bridge account.",
           "verify_ssl": "Turn off only for a certificate Home Assistant cannot verify.",
           "scan_interval": "How often to poll Omnarr, in seconds."

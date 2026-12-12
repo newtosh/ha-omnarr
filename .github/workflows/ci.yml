@@ -18,3 +18,38 @@ jobs:
         run: ruff check .
       - name: Pytest
         run: pytest
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          mapfile -d '' files < <(find custom_components/omnarr/www -type f -name '*.js' -print0)
+          if ((${#files[@]} == 0)); then
+            echo "No JavaScript files under custom_components/omnarr/www/"
+            exit 1
+          fi
+          for file in "${files[@]}"; do
+            node --check "$file"
+          done
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration
+          # Topics are GitHub repository metadata. This repo has none, and a
+          # pull request cannot add them.
+          ignore: topics

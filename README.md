@@ -148,4 +148,4 @@ ruff check .
 pytest
 ```
 
-GitHub Actions runs the same ruff check and pytest suite on Python 3.12.
+GitHub Actions runs the same ruff check and pytest suite on Python 3.12, checks the card JavaScript with `node --check`, and validates the integration with hassfest and HACS.
