@@ -33,13 +33,13 @@ def test_display_name_and_version() -> None:
     readme = (ROOT / "README.md").read_text()
     assert readme.splitlines()[2] == DISCLAIMER
     assert f"?v={version}" in readme
-    example = "https://omnarr.example.com/omnarr"
+    assert "https://omnarr.example.com/omnarr" in readme
+    # hassfest rejects URLs in translation strings, so the example has no scheme.
     for rel in (
-        "README.md",
         "custom_components/omnarr/strings.json",
         "custom_components/omnarr/translations/en.json",
     ):
-        assert example in (ROOT / rel).read_text()
+        assert "omnarr.example.com/omnarr" in (ROOT / rel).read_text()
 
 
 def _png_rgba(path: Path) -> tuple[int, int, bytes]:
