@@ -7,6 +7,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .artwork import artwork_url_template
 from .const import DOMAIN
 from .coordinator import OmnarrCoordinator, OmnarrEntity
 
@@ -41,3 +42,17 @@ class OmnarrReachableBinarySensor(OmnarrEntity, BinarySensorEntity):
         if not self.coordinator.last_update_success:
             return False
         return bool((self.coordinator.data or {}).get("reachable"))
+
+    @property
+    def extra_state_attributes(self) -> dict[str, object]:
+        data = self.coordinator.data or {}
+        token = self.coordinator.cover_token
+        entry_id = self._entry.entry_id
+        return {
+            "omnarr_role": "reachable",
+            "entry_id": entry_id,
+            "base_url": self.coordinator.client.base_url,
+            "cover_token": token,
+            "artwork_url_template": artwork_url_template(entry_id, token),
+            "auth_ok": bool(data.get("auth_ok")),
+        }

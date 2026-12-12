@@ -15,6 +15,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .api import OmnarrClient
+from .artwork import annotate_search
 from .const import (
     BOOK_FORMATS,
     CARD_PATH,
@@ -30,13 +31,15 @@ from .const import (
     VERSION,
 )
 from .coordinator import OmnarrCoordinator
+from .http import async_register_http
 
 _LOGGER = logging.getLogger(__name__)
 
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
-    """Register the Lovelace search card on the static path."""
+    """Register the Lovelace card, the cover proxy, and omnarr/info."""
     await _async_register_card(hass)
+    async_register_http(hass)
     return True
 
 
@@ -59,6 +62,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = {
         "api": client,
         "coordinator": coordinator,
+        "cover_token": coordinator.cover_token,
+        "entry_id": entry.entry_id,
     }
     _async_register_services(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -94,7 +99,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
     async def handle_search(call: ServiceCall) -> ServiceResponse:
         runtime = _runtime(hass, call.data.get("entry_id"))
         result = await runtime["api"].search(_search_params(call.data))
-        return result
+        return annotate_search(result, entry_id=runtime["entry_id"], token=runtime["cover_token"])
 
     async def handle_request(call: ServiceCall) -> ServiceResponse:
         runtime = _runtime(hass, call.data.get("entry_id"))

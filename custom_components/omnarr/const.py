@@ -11,7 +11,7 @@ from homeassistant.const import (
 )
 
 DOMAIN = "omnarr"
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 CONF_BASE_URL = "base_url"
 DEFAULT_SCAN_INTERVAL = 60

@@ -88,9 +88,17 @@ data:
   title: Fight Club
 ```
 
+## Artwork
+
+Omnarr serves 480px JPEG thumbnails at `{base}/api/cover/{key}` (the key looks like `calibre:42`). That route needs the `omnarr_session` cookie, which a Lovelace `<img>` does not send.
+
+Home Assistant proxies it at `/api/omnarr/{entry_id}/cover/{key}?token=...`. The view is unauthenticated, because image tags cannot send a bearer token, and the per-entry token is checked in constant time. A missing or wrong token is HTTP 403. The proxy only requests `{base}/api/cover/{key}` on the config entry's server: path traversal and any other host are rejected, and redirects are not followed. Responses use `Cache-Control: private, max-age=3600`.
+
+`omnarr.search`, the pending, wanted, and activity attributes, and the `omnarr/info` websocket command add `artwork_url` when Omnarr returns `cover`, `poster`, `thumb`, `unit_key`, or `cover_key`. An `api/cover/...` path becomes the proxy URL. A normal `https://` poster (for example a TMDB image) is left as-is. The reachable entity also exposes `base_url`, `entry_id`, `cover_token`, and `artwork_url_template` so the card does not need extra configuration.
+
 ## Media tab card
 
-The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource.
+The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js?v=0.2.0` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource.
 
 If the card does not appear in the picker, add a dashboard resource manually:
 
@@ -103,6 +111,10 @@ Add it to the view you use as the Media tab:
 type: custom:omnarr-search-card
 # entry_id: abc123   # only when more than one Omnarr is configured
 ```
+
+The card shows the instance status, live Pending and Wanted counts, and jumps straight into Omnarr: **Open Omnarr**, **Movies** (`#kind=movie`), **TV** (`#kind=tv`), **Books** (`#kind=book`), and **Comics** (`#kind=comic`). Tabs are **Search**, **Recent** (activity), and **Requests** (pending requests and wanted items).
+
+Each hit is a poster card. The image is `artwork_url` (lazy-loaded, with an icon when there is no cover). The title, author or year, and kind, format, source, and status are on the card. **Open in Omnarr** uses `#work={id}` when the item has a work id, otherwise `#q=` plus the title, so the tap lands in Omnarr's own UI.
 
 Search calls `omnarr.search`. **Request** opens a confirmation step (TMDB id, platform, or book format). Nothing is submitted until **Confirm request**, which calls `omnarr.request`.
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 from datetime import timedelta
 from typing import Any
 
@@ -16,6 +17,7 @@ from homeassistant.helpers.update_coordinator import (
 )
 
 from .api import CannotConnect, OmnarrClient, OmnarrError, RateLimited
+from .artwork import ARTWORK_FIELDS, annotate_tree, with_artwork
 from .const import (
     CONF_BASE_URL,
     DEFAULT_SCAN_INTERVAL,
@@ -70,14 +72,26 @@ def device_info(entry: ConfigEntry, data: OmnarrData | None) -> DeviceInfo:
     return info
 
 
-def pending_view(payload: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+def pending_view(
+    payload: dict[str, Any] | None,
+    *,
+    entry_id: str | None = None,
+    token: str | None = None,
+) -> tuple[int, dict[str, Any]]:
     """Pending count plus a short list for extra state attributes."""
     if not isinstance(payload, dict):
         return 0, {"requests": [], "screens": []}
     request_rows = _rows(payload.get("requests"))
-    requests = [_pick(row, ("id", "kind", "title", "status", "by", "created", "note")) for row in request_rows]
+    requests = [
+        _artwork(_pick(row, ("id", "kind", "title", "status", "by", "created", "note")), entry_id, token)
+        for row in request_rows
+    ]
     screens = [
-        _pick(row, ("kind", "title", "status", "created", "ready_at", "work_id", "partial"))
+        _artwork(
+            _pick(row, ("kind", "title", "status", "created", "ready_at", "work_id", "partial")),
+            entry_id,
+            token,
+        )
         for row in _rows(payload.get("screens"))
     ]
     pending = payload.get("pending")
@@ -90,17 +104,30 @@ def pending_view(payload: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
     }
 
 
-def wanted_view(payload: dict[str, Any] | None) -> tuple[int, dict[str, Any]]:
+def wanted_view(
+    payload: dict[str, Any] | None,
+    *,
+    entry_id: str | None = None,
+    token: str | None = None,
+) -> tuple[int, dict[str, Any]]:
     """Wanted count plus a short list for extra state attributes."""
     items = _rows(payload.get("items") if isinstance(payload, dict) else None)
-    slim = [_pick(row, ("id", "title", "author", "format", "status", "work_id")) for row in items]
+    slim = [
+        _artwork(_pick(row, ("id", "title", "author", "format", "status", "work_id")), entry_id, token)
+        for row in items
+    ]
     attrs: dict[str, Any] = {"items": slim[:_ATTR_LIMIT]}
     if isinstance(payload, dict) and "retry_days" in payload:
         attrs["retry_days"] = payload["retry_days"]
     return len(items), attrs
 
 
-def activity_view(payload: dict[str, Any] | None) -> tuple[str, dict[str, Any]]:
+def activity_view(
+    payload: dict[str, Any] | None,
+    *,
+    entry_id: str | None = None,
+    token: str | None = None,
+) -> tuple[str, dict[str, Any]]:
     """Short state (count and latest title, at most 255 characters) plus recent items."""
     items: list[dict[str, Any]] = []
     if isinstance(payload, dict):
@@ -110,7 +137,10 @@ def activity_view(payload: dict[str, Any] | None) -> tuple[str, dict[str, Any]]:
         return "0", {"items": []}
     title = items[0].get("title") or items[0].get("source") or "event"
     state = f"{len(items)}: {title}"[:_STATE_LIMIT]
-    slim = [{**item, "title": str(item.get("title") or "")[:200]} for item in items[:_ATTR_LIMIT]]
+    slim = [
+        _artwork({**item, "title": str(item.get("title") or "")[:200]}, entry_id, token)
+        for item in items[:_ATTR_LIMIT]
+    ]
     return state, {"items": slim}
 
 
@@ -134,7 +164,12 @@ def _activity_rows(source: str, value: Any) -> list[dict[str, Any]]:
         status = row.get("status")
         if isinstance(status, (dict, list)):
             status = None
-        items.append({"source": source, "title": str(title), "status": status})
+        item: dict[str, Any] = {"source": source, "title": str(title), "status": status}
+        for key in (*ARTWORK_FIELDS, "artwork_url", "id", "work_id", "kind", "year", "format", "author"):
+            value = row.get(key)
+            if value not in (None, ""):
+                item[key] = value
+        items.append(item)
     return items
 
 
@@ -145,7 +180,16 @@ def _rows(value: Any) -> list[dict[str, Any]]:
 
 
 def _pick(row: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
-    return {key: row.get(key) for key in keys}
+    picked = {key: row.get(key) for key in keys}
+    for key in (*ARTWORK_FIELDS, "artwork_url"):
+        value = row.get(key)
+        if value not in (None, ""):
+            picked[key] = value
+    return picked
+
+
+def _artwork(row: dict[str, Any], entry_id: str | None, token: str | None) -> dict[str, Any]:
+    return with_artwork(row, entry_id=entry_id, token=token)
 
 
 class OmnarrCoordinator(DataUpdateCoordinator[OmnarrData]):
@@ -153,6 +197,7 @@ class OmnarrCoordinator(DataUpdateCoordinator[OmnarrData]):
 
     def __init__(self, hass: Any, client: OmnarrClient, entry: ConfigEntry) -> None:
         self.client = client
+        self.cover_token = secrets.token_urlsafe(32)
         super().__init__(
             hass,
             _LOGGER,
@@ -170,6 +215,8 @@ class OmnarrCoordinator(DataUpdateCoordinator[OmnarrData]):
         except OmnarrError as err:
             raise UpdateFailed(str(err) or "Cannot reach Omnarr") from err
 
+        entry_id = self.config_entry.entry_id if self.config_entry else None
+        token = self.cover_token
         payload: OmnarrData = {
             "reachable": True,
             "health": health,
@@ -179,9 +226,9 @@ class OmnarrCoordinator(DataUpdateCoordinator[OmnarrData]):
             "activity": None,
         }
         try:
-            payload["requests"] = await self.client.requests()
-            payload["wanted"] = await self.client.wanted()
-            payload["activity"] = await self.client.activity()
+            payload["requests"] = annotate_tree(await self.client.requests(), entry_id=entry_id, token=token)
+            payload["wanted"] = annotate_tree(await self.client.wanted(), entry_id=entry_id, token=token)
+            payload["activity"] = annotate_tree(await self.client.activity(), entry_id=entry_id, token=token)
         except ConfigEntryAuthFailed:
             _LOGGER.warning("Omnarr rejected the saved credentials for %s", self.client.base_url)
             payload["auth_ok"] = False
