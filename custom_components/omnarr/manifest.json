@@ -1,6 +1,6 @@
 {
   "domain": "omnarr",
-  "name": "Omnarr",
+  "name": "Omnarr for Home Assistant",
   "codeowners": ["@newtosh"],
   "config_flow": true,
   "documentation": "https://github.com/newtosh/ha-omnarr",
@@ -8,6 +8,6 @@
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/newtosh/ha-omnarr/issues",
   "loggers": ["custom_components.omnarr"],
-  "version": "0.2.0",
+  "version": "0.2.1",
   "homeassistant": "2025.1.0"
 }
