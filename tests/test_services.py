@@ -63,6 +63,32 @@ async def test_search_returns_upstream_results(hass) -> None:
     assert search["query"]["author"] == "Herbert"
 
 
+async def test_search_recent_sort_omits_an_empty_query(hass) -> None:
+    """Recently added is an empty query sorted by added, descending."""
+    fake = await FakeOmnarr().start()
+    fake.search_body = {"total": 0, "offset": 0, "items": [], "facets": {}}
+    entry = await _setup(hass, fake)
+    try:
+        response = await hass.services.async_call(
+            DOMAIN,
+            "search",
+            {"query": "", "sort": "added", "order": "desc", "limit": 12, "kind": "show"},
+            blocking=True,
+            return_response=True,
+        )
+    finally:
+        await hass.config_entries.async_unload(entry.entry_id)
+        await hass.async_block_till_done()
+        await fake.stop()
+    assert response["items"] == []
+    search = next(call for call in fake.calls if call["api"] == "/api/search")
+    assert "q" not in search["query"]
+    assert search["query"]["sort"] == "added"
+    assert search["query"]["order"] == "desc"
+    assert search["query"]["limit"] == "12"
+    assert search["query"]["kind"] == "show"
+
+
 async def test_request_hits_each_upstream_route_and_refreshes(hass) -> None:
     """Screen, game, book, and wanted requests use the Omnarr 1.1.0 paths."""
     fake = await FakeOmnarr().start()

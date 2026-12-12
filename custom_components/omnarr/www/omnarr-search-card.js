@@ -1,4 +1,4 @@
-// Omnarr search card. Loaded by the integration at /omnarr/omnarr-search-card.js.
+// Omnarr search and recently-added cards. Served at /omnarr/omnarr-search-card.js.
 class OmnarrSearchCard extends HTMLElement {
   static getStubConfig() {
     return {};
@@ -6,8 +6,10 @@ class OmnarrSearchCard extends HTMLElement {
 
   setConfig(config) {
     this._config = config || {};
+    this._jumpSig = "";
     if (this._hass) {
       this._ensure();
+      this._paintChrome();
     }
   }
 
@@ -67,10 +69,9 @@ class OmnarrSearchCard extends HTMLElement {
           cursor: pointer;
         }
         .counts b { color: var(--primary-text-color); font-weight: 600; }
-        .jumps, .tabs { display: flex; gap: 6px; }
-        .jumps { overflow-x: auto; margin: 10px 0; -webkit-overflow-scrolling: touch; }
-        .jumps a, .badges span { white-space: nowrap; }
-        .jumps a, a.ghost, button.ghost {
+        .tabs { display: flex; gap: 6px; }
+        .badges span, a.ext { white-space: nowrap; }
+        a.ghost, button.ghost {
           text-decoration: none;
           color: var(--primary-text-color);
           background: transparent;
@@ -80,7 +81,27 @@ class OmnarrSearchCard extends HTMLElement {
           font: inherit;
           font-size: 0.85rem;
         }
-        .tabs { margin: 4px 0 12px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
+        a.ext {
+          color: var(--primary-color);
+          text-decoration: none;
+          background: none;
+          border: 0;
+          padding: 4px 0;
+          font-size: 0.85rem;
+        }
+        a.ext:hover, a.ext:focus-visible { text-decoration: underline; }
+        .side { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; justify-content: flex-end; margin-left: auto; }
+        .links { display: flex; flex-wrap: wrap; gap: 2px 12px; align-items: center; }
+        .bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 8px 12px;
+          margin: 4px 0 12px;
+          border-bottom: 1px solid var(--divider-color, #e0e0e0);
+        }
+        .bar .tabs { flex: 1 1 auto; margin: 0; border-bottom: 0; min-width: 0; }
+        .bar .links { margin-left: auto; }
         .tabs button {
           flex: 1;
           background: transparent;
@@ -170,16 +191,20 @@ class OmnarrSearchCard extends HTMLElement {
             <h2>Omnarr</h2>
             <span class="pill" hidden></span>
           </div>
-          <div class="counts">
-            <button type="button" data-jump="requests">Pending <b class="pending">–</b></button>
-            <button type="button" data-jump="requests">Wanted <b class="wanted">–</b></button>
+          <div class="side">
+            <div class="counts">
+              <button type="button" data-jump="requests">Pending <b class="pending">–</b></button>
+              <button type="button" data-jump="requests">Wanted <b class="wanted">–</b></button>
+            </div>
           </div>
         </div>
-        <nav class="jumps"></nav>
-        <div class="tabs" role="tablist">
-          <button type="button" role="tab" data-tab="search" aria-selected="true">Search</button>
-          <button type="button" role="tab" data-tab="recent" aria-selected="false">Recent</button>
-          <button type="button" role="tab" data-tab="requests" aria-selected="false">Requests</button>
+        <div class="bar">
+          <div class="tabs" role="tablist">
+            <button type="button" role="tab" data-tab="search" aria-selected="true">Search</button>
+            <button type="button" role="tab" data-tab="recent" aria-selected="false">Recent</button>
+            <button type="button" role="tab" data-tab="requests" aria-selected="false">Requests</button>
+          </div>
+          <nav class="links" aria-label="Omnarr"></nav>
         </div>
         <section data-panel="search">
           <form>
@@ -207,7 +232,10 @@ class OmnarrSearchCard extends HTMLElement {
     this._confirm = this.shadowRoot.querySelector(".confirm");
     this._message = this.shadowRoot.querySelector(".message");
     this._pill = this.shadowRoot.querySelector(".pill");
-    this._jumps = this.shadowRoot.querySelector(".jumps");
+    this._top = this.shadowRoot.querySelector(".top");
+    this._side = this.shadowRoot.querySelector(".side");
+    this._bar = this.shadowRoot.querySelector(".bar");
+    this._links = this.shadowRoot.querySelector(".links");
     this._pendingCount = this.shadowRoot.querySelector(".pending");
     this._wantedCount = this.shadowRoot.querySelector(".wanted");
     this._panels = {
@@ -243,80 +271,7 @@ class OmnarrSearchCard extends HTMLElement {
   }
 
   _snapshot() {
-    return this._fromStates() || this._fromWs();
-  }
-
-  _fromStates() {
-    const hass = this._hass;
-    if (!hass || !hass.states) {
-      return null;
-    }
-    const wanted = this._config && this._config.entry_id;
-    const all = Object.values(hass.states);
-    const role = (name) =>
-      all.filter(
-        (state) =>
-          state.attributes &&
-          state.attributes.omnarr_role === name &&
-          (!wanted || state.attributes.entry_id === wanted)
-      );
-    const reach = role("reachable");
-    if (!wanted && reach.length > 1) {
-      return { ambiguous: true };
-    }
-    if (reach.length !== 1) {
-      return null;
-    }
-    const attrs = reach[0].attributes;
-    const entryId = attrs.entry_id;
-    const same = (name) =>
-      all.find(
-        (state) => state.attributes && state.attributes.omnarr_role === name && state.attributes.entry_id === entryId
-      );
-    const pending = same("pending_requests");
-    const wantedState = same("wanted");
-    const activity = same("activity");
-    return {
-      baseUrl: safeBase(attrs.base_url),
-      online: reach[0].state === "on",
-      authOk: attrs.auth_ok !== false,
-      pending: countOf(pending),
-      wanted: countOf(wantedState),
-      requests: listOf(pending, "requests"),
-      screens: listOf(pending, "screens"),
-      wantedItems: listOf(wantedState, "items"),
-      activity: listOf(activity, "items"),
-    };
-  }
-
-  _fromWs() {
-    const body = this._wsInfo;
-    if (!body || !Array.isArray(body.entries)) {
-      return null;
-    }
-    const wanted = this._config && this._config.entry_id;
-    let entries = body.entries;
-    if (wanted) {
-      entries = entries.filter((entry) => entry.entry_id === wanted);
-    }
-    if (!wanted && entries.length > 1) {
-      return { ambiguous: true };
-    }
-    if (entries.length !== 1) {
-      return null;
-    }
-    const entry = entries[0];
-    return {
-      baseUrl: safeBase(entry.base_url),
-      online: !!entry.reachable,
-      authOk: entry.auth_ok !== false,
-      pending: entry.pending,
-      wanted: entry.wanted,
-      requests: entry.requests || [],
-      screens: entry.screens || [],
-      wantedItems: entry.wanted_items || [],
-      activity: entry.activity || [],
-    };
+    return snapshotOf(this._hass, this._config, this._wsInfo);
   }
 
   _selectTab(tab) {
@@ -340,7 +295,7 @@ class OmnarrSearchCard extends HTMLElement {
       this._pill.hidden = true;
       this._pendingCount.textContent = "–";
       this._wantedCount.textContent = "–";
-      this._jumps.replaceChildren();
+      this._paintLinks("");
       if (snap && snap.ambiguous) {
         this._error = "Set entry_id on the card when more than one Omnarr is configured.";
         this._drawMessage();
@@ -353,27 +308,38 @@ class OmnarrSearchCard extends HTMLElement {
     this._pill.className = !snap.online ? "pill off" : snap.authOk ? "pill on" : "pill warn";
     this._pendingCount.textContent = snap.pending == null || snap.pending === "" ? "–" : String(snap.pending);
     this._wantedCount.textContent = snap.wanted == null || snap.wanted === "" ? "–" : String(snap.wanted);
-    this._paintJumps(snap.baseUrl);
+    this._paintLinks(snap.baseUrl);
   }
 
-  _paintJumps(base) {
-    const links = base
-      ? [
-          ["Open Omnarr", `${base}/`],
+  _paintLinks(base) {
+    const header = headerOn(this._config);
+    this._top.hidden = !header;
+    const host = header ? this._side : this._bar;
+    if (this._links.parentElement !== host) {
+      host.append(this._links);
+    }
+    const extra = extraLinks(this._config);
+    const links = [];
+    if (base) {
+      links.push(["Open Omnarr", `${base}/`]);
+      if (extra) {
+        links.push(
           ["Movies", `${base}/#kind=movie`],
-          ["TV", `${base}/#kind=tv`],
+          ["TV", `${base}/#kind=show`],
           ["Books", `${base}/#kind=book`],
           ["Comics", `${base}/#kind=comic`],
-        ]
-      : [];
-    const sig = links.map((pair) => pair[1]).join("|");
+        );
+      }
+    }
+    const sig = `${header}|${extra}|${links.map((pair) => pair[1]).join("|")}`;
     if (sig === this._jumpSig) {
       return;
     }
     this._jumpSig = sig;
-    this._jumps.replaceChildren();
+    this._links.replaceChildren();
+    this._links.hidden = !links.length;
     for (const [label, href] of links) {
-      this._jumps.append(externalLink(href, label, "ghost"));
+      this._links.append(externalLink(href, label, "ext"));
     }
   }
 
@@ -584,13 +550,7 @@ class OmnarrSearchCard extends HTMLElement {
   }
 
   async _call(service, data) {
-    return this._hass.callWS({
-      type: "call_service",
-      domain: "omnarr",
-      service,
-      service_data: data,
-      return_response: true,
-    });
+    return callOmnarr(this._hass, service, data);
   }
 }
 
@@ -658,20 +618,7 @@ function posterLink(item, href) {
     wrap.rel = "noopener noreferrer";
     wrap.setAttribute("aria-label", `Open ${item.title || "item"} in Omnarr`);
   }
-  const src = safeArt(item.artwork_url);
-  if (!src) {
-    wrap.append(fallbackPoster());
-    return wrap;
-  }
-  const img = document.createElement("img");
-  img.alt = "";
-  img.loading = "lazy";
-  img.decoding = "async";
-  img.src = src;
-  img.addEventListener("error", () => {
-    img.replaceWith(fallbackPoster());
-  });
-  wrap.append(img);
+  fillPoster(wrap, item);
   return wrap;
 }
 
@@ -754,8 +701,134 @@ function externalLink(href, text, className) {
   link.target = "_blank";
   link.rel = "noopener noreferrer";
   link.className = className || "";
-  link.textContent = text;
+  link.append(document.createTextNode(text));
+  if (className === "ext") {
+    const arrow = document.createElement("span");
+    arrow.setAttribute("aria-hidden", "true");
+    arrow.textContent = " ↗";
+    link.append(arrow);
+  }
   return link;
+}
+
+function headerOn(config) {
+  const value = config && config.show_header;
+  if (value === undefined || value === null) {
+    return true;
+  }
+  return value !== false && value !== "false";
+}
+
+function extraLinks(config) {
+  const value = config && config.show_links;
+  return value === true || value === "true";
+}
+
+function callOmnarr(hass, service, data) {
+  return hass.callWS({
+    type: "call_service",
+    domain: "omnarr",
+    service,
+    service_data: data,
+    return_response: true,
+  });
+}
+
+function serviceBody(response) {
+  const body = response && response.response ? response.response : response;
+  return body || {};
+}
+
+function snapshotOf(hass, config, wsInfo) {
+  return fromStates(hass, config) || fromWs(wsInfo, config);
+}
+
+function fromStates(hass, config) {
+  if (!hass || !hass.states) {
+    return null;
+  }
+  const wanted = config && config.entry_id;
+  const all = Object.values(hass.states);
+  const role = (name) =>
+    all.filter(
+      (state) =>
+        state.attributes &&
+        state.attributes.omnarr_role === name &&
+        (!wanted || state.attributes.entry_id === wanted)
+    );
+  const reach = role("reachable");
+  if (!wanted && reach.length > 1) {
+    return { ambiguous: true };
+  }
+  if (reach.length !== 1) {
+    return null;
+  }
+  const attrs = reach[0].attributes;
+  const entryId = attrs.entry_id;
+  const same = (name) =>
+    all.find(
+      (state) => state.attributes && state.attributes.omnarr_role === name && state.attributes.entry_id === entryId
+    );
+  const pending = same("pending_requests");
+  const wantedState = same("wanted");
+  const activity = same("activity");
+  return {
+    baseUrl: safeBase(attrs.base_url),
+    online: reach[0].state === "on",
+    authOk: attrs.auth_ok !== false,
+    pending: countOf(pending),
+    wanted: countOf(wantedState),
+    requests: listOf(pending, "requests"),
+    screens: listOf(pending, "screens"),
+    wantedItems: listOf(wantedState, "items"),
+    activity: listOf(activity, "items"),
+  };
+}
+
+function fromWs(body, config) {
+  if (!body || !Array.isArray(body.entries)) {
+    return null;
+  }
+  const wanted = config && config.entry_id;
+  let entries = body.entries;
+  if (wanted) {
+    entries = entries.filter((entry) => entry.entry_id === wanted);
+  }
+  if (!wanted && entries.length > 1) {
+    return { ambiguous: true };
+  }
+  if (entries.length !== 1) {
+    return null;
+  }
+  const entry = entries[0];
+  return {
+    baseUrl: safeBase(entry.base_url),
+    online: !!entry.reachable,
+    authOk: entry.auth_ok !== false,
+    pending: entry.pending,
+    wanted: entry.wanted,
+    requests: entry.requests || [],
+    screens: entry.screens || [],
+    wantedItems: entry.wanted_items || [],
+    activity: entry.activity || [],
+  };
+}
+
+function fillPoster(frame, item) {
+  const src = safeArt(item.artwork_url);
+  if (!src) {
+    frame.append(fallbackPoster());
+    return;
+  }
+  const img = document.createElement("img");
+  img.alt = "";
+  img.loading = "lazy";
+  img.decoding = "async";
+  img.src = src;
+  img.addEventListener("error", () => {
+    img.replaceWith(fallbackPoster());
+  });
+  frame.append(img);
 }
 
 function safeBase(url) {
@@ -803,14 +876,412 @@ function tmdbOf(item) {
   return String(info.tmdb || info.tmdb_id || ids.tmdb || item.tmdb || "");
 }
 
+const RECENT_TABS = [
+  ["all", "All"],
+  ["movie", "Movies"],
+  ["tv", "TV"],
+  ["book", "Books"],
+  ["comic", "Comics"],
+];
+
+const RECENT_QUERY = { movie: "movie", tv: "show", book: "book", comic: "comic" };
+
+class OmnarrRecentCard extends HTMLElement {
+  static getStubConfig() {
+    return {};
+  }
+
+  setConfig(config) {
+    const prev = recentFetchSig(this._config);
+    this._config = config || {};
+    if (!this._hass) {
+      return;
+    }
+    this._ensure();
+    if (this._built && prev !== recentFetchSig(this._config)) {
+      this._kind = recentKind(this._config);
+      this._load();
+    }
+    this._syncChrome();
+  }
+
+  set hass(hass) {
+    const first = !this._loaded;
+    this._hass = hass;
+    this._ensure();
+    this._syncChrome();
+    if (first) {
+      this._loaded = true;
+      this._loadInfo();
+      this._load();
+    }
+  }
+
+  getCardSize() {
+    return 6;
+  }
+
+  _ensure() {
+    if (this._built || !this._hass) {
+      return;
+    }
+    this._built = true;
+    this._kind = recentKind(this._config);
+    this._items = [];
+    this._busy = false;
+    this._wsInfo = null;
+    this._drawSig = "";
+    this._gen = 0;
+    this.attachShadow({ mode: "open" });
+    this.shadowRoot.innerHTML = `
+      <style>
+        :host { display: block; container-type: inline-size; }
+        ha-card { padding: 12px 12px 16px; }
+        h2 { margin: 0 0 8px; font-size: 1.05rem; font-weight: 600; }
+        .head { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--divider-color, #e0e0e0); }
+        .tabs { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; }
+        .tabs button, button.refresh { font: inherit; background: transparent; border: 0; cursor: pointer; }
+        .tabs button {
+          color: var(--primary-text-color);
+          border-bottom: 2px solid transparent;
+          border-radius: 0;
+          padding: 8px 10px;
+          white-space: nowrap;
+        }
+        .tabs button[aria-selected="true"] {
+          color: var(--primary-color);
+          border-bottom-color: var(--primary-color);
+          font-weight: 600;
+        }
+        button.refresh { color: var(--secondary-text-color); font-size: 1.15rem; line-height: 1; padding: 6px; }
+        button:disabled { opacity: 0.5; cursor: default; }
+        .state { margin: 10px 0 0; color: var(--secondary-text-color); font-size: 0.9rem; }
+        .state.error { color: var(--error-color, #db4437); }
+        .posters {
+          display: grid;
+          gap: 14px 12px;
+          margin-top: 12px;
+          grid-template-columns: repeat(var(--cols-sm, 2), minmax(0, 1fr));
+        }
+        @container (min-width: 520px) {
+          .posters { grid-template-columns: repeat(var(--cols, 4), minmax(0, 1fr)); }
+        }
+        .tile { display: block; min-width: 0; color: inherit; text-decoration: none; }
+        .poster {
+          width: 100%;
+          aspect-ratio: 2 / 3;
+          border-radius: 10px;
+          overflow: hidden;
+          background: var(--secondary-background-color, rgba(127, 127, 127, 0.12));
+          color: var(--secondary-text-color);
+          display: block;
+          transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+        .poster img, .poster svg { width: 100%; height: 100%; object-fit: cover; display: block; }
+        .tile:hover .poster, .tile:focus-visible .poster {
+          transform: translateY(-3px);
+          box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
+        }
+        .name {
+          font-weight: 700;
+          margin-top: 6px;
+          font-size: 0.86rem;
+          line-height: 1.25;
+          overflow: hidden;
+          display: -webkit-box;
+          -webkit-line-clamp: 2;
+          -webkit-box-orient: vertical;
+        }
+        .sub {
+          color: var(--secondary-text-color);
+          font-size: 0.75rem;
+          margin-top: 2px;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+      </style>
+      <ha-card>
+        <h2 hidden></h2>
+        <div class="head">
+          <div class="tabs" role="tablist" aria-label="Recently added"></div>
+          <button type="button" class="refresh" aria-label="Refresh">↻</button>
+        </div>
+        <p class="state" hidden></p>
+        <div class="results"></div>
+      </ha-card>
+    `;
+    this._heading = this.shadowRoot.querySelector("h2");
+    this._tabs = this.shadowRoot.querySelector(".tabs");
+    this._refresh = this.shadowRoot.querySelector(".refresh");
+    this._state = this.shadowRoot.querySelector(".state");
+    this._posters = this.shadowRoot.querySelector(".results");
+    this._refresh.addEventListener("click", () => this._load());
+    for (const [id, label] of RECENT_TABS) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("role", "tab");
+      button.dataset.kind = id;
+      button.textContent = label;
+      button.addEventListener("click", () => {
+        if (this._kind === id) {
+          return;
+        }
+        this._kind = id;
+        this._syncChrome();
+        this._load();
+      });
+      this._tabs.append(button);
+    }
+  }
+
+  async _loadInfo() {
+    const data = {};
+    if (this._config && this._config.entry_id) {
+      data.entry_id = this._config.entry_id;
+    }
+    try {
+      this._wsInfo = await this._hass.callWS({ type: "omnarr/info", ...data });
+    } catch (_err) {
+      this._wsInfo = null;
+    }
+    this._draw();
+  }
+
+  async _load() {
+    if (!this._built) {
+      return;
+    }
+    const gen = (this._gen || 0) + 1;
+    this._gen = gen;
+    this._busy = true;
+    this._refresh.disabled = true;
+    this._items = [];
+    this._drawSig = "";
+    this._setState("Loading…");
+    this._draw();
+    const snap = snapshotOf(this._hass, this._config, this._wsInfo);
+    if (snap && snap.ambiguous) {
+      this._finish(gen, [], "Set entry_id on the card when more than one Omnarr is configured.", "error");
+      return;
+    }
+    if (snap && !snap.online) {
+      this._finish(gen, [], "Omnarr is offline.");
+      return;
+    }
+    if (snap && snap.authOk === false) {
+      this._finish(gen, [], "Sign-in needed.");
+      return;
+    }
+    const data = {
+      query: "",
+      sort: "added",
+      order: "desc",
+      limit: recentLimit(this._config),
+    };
+    const kind = recentQueryKind(this._kind);
+    if (kind) {
+      data.kind = kind;
+    }
+    if (this._config.entry_id) {
+      data.entry_id = this._config.entry_id;
+    }
+    try {
+      const response = await callOmnarr(this._hass, "search", data);
+      if (gen !== this._gen) {
+        return;
+      }
+      const items = dedupeWorks(serviceBody(response).items || []);
+      this._finish(gen, items, items.length ? "" : "Nothing added recently.");
+    } catch (err) {
+      if (gen !== this._gen) {
+        return;
+      }
+      this._finish(gen, [], (err && err.message) || "Could not load recent media.", "error");
+    }
+  }
+
+  _finish(gen, items, message, kind) {
+    if (gen !== this._gen) {
+      return;
+    }
+    this._busy = false;
+    this._refresh.disabled = false;
+    this._items = items;
+    this._setState(message, kind);
+    this._draw();
+  }
+
+  _syncChrome() {
+    if (!this._built) {
+      return;
+    }
+    const title = this._config && this._config.title;
+    const showTitle = typeof title === "string" && title.trim() !== "";
+    this._heading.hidden = !showTitle;
+    this._heading.textContent = showTitle ? title.trim() : "";
+    const showTabs = this._config.show_tabs !== false && this._config.show_tabs !== "false";
+    this._tabs.hidden = !showTabs;
+    const columns = Number(this._config && this._config.columns);
+    if (Number.isFinite(columns) && columns >= 1 && columns <= 12) {
+      const count = String(Math.round(columns));
+      this.style.setProperty("--cols", count);
+      this.style.setProperty("--cols-sm", count);
+    } else {
+      this.style.removeProperty("--cols");
+      this.style.removeProperty("--cols-sm");
+    }
+    this._tabs.querySelectorAll("[data-kind]").forEach((button) => {
+      button.setAttribute("aria-selected", button.dataset.kind === this._kind ? "true" : "false");
+    });
+  }
+
+  _setState(text, kind) {
+    this._state.textContent = text || "";
+    this._state.hidden = !text;
+    this._state.className = kind === "error" ? "state error" : "state";
+  }
+
+  _draw() {
+    const snap = snapshotOf(this._hass, this._config, this._wsInfo);
+    const base = snap && !snap.ambiguous ? snap.baseUrl : "";
+    const sig = `${base}|${this._items.map((item) => workKeys(item).join("~")).join(",")}`;
+    if (sig === this._drawSig) {
+      return;
+    }
+    this._drawSig = sig;
+    this._posters.replaceChildren();
+    if (!this._items.length) {
+      return;
+    }
+    const grid = document.createElement("div");
+    grid.className = "posters";
+    for (const item of this._items) {
+      grid.append(posterTile(item, itemLink(base, item, true)));
+    }
+    this._posters.append(grid);
+  }
+}
+
+function recentKind(config) {
+  const raw = String((config && config.default_kind) || "all").toLowerCase();
+  if (raw === "show") {
+    return "tv";
+  }
+  return RECENT_TABS.some(([id]) => id === raw) ? raw : "all";
+}
+
+function recentQueryKind(kind) {
+  return RECENT_QUERY[kind] || "";
+}
+
+function recentLimit(config) {
+  const n = Number(config && config.limit);
+  if (!Number.isFinite(n)) {
+    return 12;
+  }
+  return Math.max(1, Math.min(60, Math.round(n)));
+}
+
+function recentFetchSig(config) {
+  const entry = (config && config.entry_id) || "";
+  return `${recentKind(config)}|${recentLimit(config)}|${entry}`;
+}
+
+function dedupeWorks(items) {
+  const seen = new Set();
+  const out = [];
+  for (const item of items) {
+    const keys = workKeys(item);
+    if (keys.some((key) => seen.has(key))) {
+      continue;
+    }
+    for (const key of keys) {
+      seen.add(key);
+    }
+    out.push(item);
+  }
+  return out;
+}
+
+function workKeys(item) {
+  const keys = [];
+  const work = item && (item.work_id || item.work);
+  if (work !== undefined && work !== null && String(work) !== "") {
+    keys.push(`w:${work}`);
+  }
+  const title = String((item && item.title) || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+  const kind = String((item && item.kind) || "")
+    .trim()
+    .toLowerCase();
+  const year = !item || item.year === undefined || item.year === null || item.year === "" ? "" : String(item.year);
+  if (title) {
+    keys.push(`t:${title}|${kind}|${year}`);
+  }
+  if (!keys.length && item && item.id) {
+    keys.push(`id:${item.id}`);
+  }
+  return keys.length ? keys : ["untitled"];
+}
+
+function recentCaption(item) {
+  const authors = Array.isArray(item.authors) ? item.authors.filter(Boolean).join(", ") : item.author || "";
+  const labels = { movie: "Movie", show: "TV", tv: "TV", book: "Book", comic: "Comic", game: "Game" };
+  const kind = labels[item.kind] || item.kind || "";
+  return [item.year, authors, kind].filter((part) => part !== undefined && part !== null && part !== "").join(" · ");
+}
+
+function posterTile(item, href) {
+  const tile = document.createElement(href ? "a" : "div");
+  tile.className = "tile";
+  if (href) {
+    tile.href = href;
+    tile.target = "_blank";
+    tile.rel = "noopener noreferrer";
+  }
+  const frame = document.createElement("div");
+  frame.className = "poster";
+  fillPoster(frame, item);
+  const name = document.createElement("div");
+  name.className = "name";
+  name.textContent = item.title || "Untitled";
+  const sub = document.createElement("div");
+  sub.className = "sub";
+  sub.textContent = recentCaption(item);
+  tile.append(frame, name);
+  if (sub.textContent) {
+    tile.append(sub);
+  }
+  return tile;
+}
+
 if (!customElements.get("omnarr-search-card")) {
   customElements.define("omnarr-search-card", OmnarrSearchCard);
 }
 
+if (!customElements.get("omnarr-recent-card")) {
+  customElements.define("omnarr-recent-card", OmnarrRecentCard);
+}
+
 window.customCards = window.customCards || [];
-window.customCards.push({
-  type: "omnarr-search-card",
-  name: "Omnarr Search",
-  description: "Search Omnarr with artwork and open it in the native UI",
-  preview: false,
-});
+for (const card of [
+  {
+    type: "omnarr-search-card",
+    name: "Omnarr Search",
+    description: "Search Omnarr with artwork and open it in the native UI",
+    preview: false,
+  },
+  {
+    type: "omnarr-recent-card",
+    name: "Omnarr Recent",
+    description: "Recently added posters from Omnarr",
+    preview: false,
+  },
+]) {
+  if (!window.customCards.some((item) => item.type === card.type)) {
+    window.customCards.push(card);
+  }
+}

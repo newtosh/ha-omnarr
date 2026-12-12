@@ -27,7 +27,7 @@ def test_display_name_and_version() -> None:
     assert hacs["name"] == DISPLAY_NAME
     assert manifest["name"] == DISPLAY_NAME
     assert manifest["domain"] == "omnarr"
-    assert version == "0.2.1"
+    assert version == "0.3.0"
     const = (ROOT / "custom_components/omnarr/const.py").read_text()
     assert f'VERSION = "{version}"' in const
     readme = (ROOT / "README.md").read_text()

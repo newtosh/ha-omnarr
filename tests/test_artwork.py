@@ -20,7 +20,7 @@ TOKEN = "cover-token"
 
 def test_version_is_bumped_for_the_card_cache() -> None:
     """The frontend cache-bust query uses the integration version."""
-    assert VERSION == "0.2.1"
+    assert VERSION == "0.3.0"
 
 
 def test_https_poster_passes_through_and_cover_keys_use_the_proxy() -> None:
