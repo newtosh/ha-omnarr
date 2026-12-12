@@ -18,6 +18,8 @@ from aiohttp.resolver import ThreadedResolver
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
 from yarl import URL
 
+from .artwork import cover_request_url
+
 _LOGGER = logging.getLogger(__name__)
 
 _LOGIN_PATH = "/api/auth/login"
@@ -153,6 +155,28 @@ class OmnarrClient:
         """POST /api/wanted."""
         return await self._object("POST", "/api/wanted", json=body)
 
+    async def fetch_cover(self, key: str) -> tuple[bytes, str]:
+        """GET ``{base}/api/cover/{key}`` and return image bytes plus a media type.
+
+        Redirects are not followed. A 401 logs in once and retries, sharing the
+        same lock as the JSON client so a burst cannot trip Omnarr's login limit.
+        """
+        url = cover_request_url(self._base, key)
+        await self._ensure_login()
+        status, raw, content_type = await self._read_url(url)
+        if status == 401:
+            status, raw, content_type = await self._relogin_url(url)
+        if status == 401:
+            raise ConfigEntryAuthFailed("Invalid Omnarr credentials")
+        if status == 429:
+            raise RateLimited("Too many attempts; wait 5 minutes")
+        if status != 200 or not raw:
+            raise OmnarrError(f"Cover failed ({status})")
+        media = content_type.split(";", 1)[0].strip().lower()
+        if media not in {"image/jpeg", "image/png", "image/webp", "image/gif"}:
+            raise OmnarrError("Cover was not an image")
+        return raw, media
+
     async def _object(self, method: str, path: str, **kwargs: Any) -> dict[str, Any]:
         body = await self._request(method, path, **kwargs)
         if not isinstance(body, dict):
@@ -177,6 +201,30 @@ class OmnarrClient:
             except InvalidAuth as err:
                 raise ConfigEntryAuthFailed("Invalid Omnarr credentials") from err
             self._authed = True
+
+    async def _read_url(self, url: str) -> tuple[int, bytes, str]:
+        session = await self._async_session()
+        try:
+            async with session.get(url, allow_redirects=False) as response:
+                raw = await response.read()
+                return response.status, raw, response.headers.get("Content-Type", "")
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise CannotConnect(str(err) or "Cannot connect to Omnarr") from err
+
+    async def _relogin_url(self, url: str) -> tuple[int, bytes, str]:
+        """Retry one cover fetch after a single shared re-login."""
+        async with self._lock:
+            status, raw, content_type = await self._read_url(url)
+            if status != 401:
+                self._authed = True
+                return status, raw, content_type
+            self._authed = False
+            try:
+                await self._login()
+            except InvalidAuth as err:
+                raise ConfigEntryAuthFailed("Invalid Omnarr credentials") from err
+            self._authed = True
+            return await self._read_url(url)
 
     async def _relogin_once(self, method: str, path: str, **kwargs: Any) -> tuple[int, Any]:
         """Retry a 401 once, with a single in-flight login shared by every waiter."""

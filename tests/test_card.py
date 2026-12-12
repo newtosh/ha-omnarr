@@ -11,3 +11,11 @@ def test_search_card_confirms_before_requesting() -> None:
     assert "Confirm request" in text
     assert "request_type" in text
     assert "return_response: true" in text
+    assert "Open in Omnarr" in text
+    assert "artwork_url" in text
+    assert "#work=" in text
+    assert "#q=" in text
+    assert "#kind=movie" in text
+    assert "omnarr/info" in text
+    assert 'data-tab="recent"' in text
+    assert 'data-tab="requests"' in text

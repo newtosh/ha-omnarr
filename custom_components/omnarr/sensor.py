@@ -84,13 +84,13 @@ class OmnarrSensor(OmnarrEntity, SensorEntity):
             version = health.get("version") if isinstance(health, dict) else None
             return None if version is None else str(version)
         if key == "pending_requests":
-            count, _attrs = pending_view(data.get("requests"))
+            count, _attrs = pending_view(data.get("requests"), **self._artwork_context())
             return count
         if key == "wanted":
-            count, _attrs = wanted_view(data.get("wanted"))
+            count, _attrs = wanted_view(data.get("wanted"), **self._artwork_context())
             return count
         if key == "activity":
-            state, _attrs = activity_view(data.get("activity"))
+            state, _attrs = activity_view(data.get("activity"), **self._artwork_context())
             return state
         return None
 
@@ -98,13 +98,16 @@ class OmnarrSensor(OmnarrEntity, SensorEntity):
     def extra_state_attributes(self) -> dict[str, object] | None:
         data = self.coordinator.data or {}
         key = self.entity_description.key
+        context = self._artwork_context()
         if key == "pending_requests":
-            _count, attrs = pending_view(data.get("requests"))
-            return attrs
-        if key == "wanted":
-            _count, attrs = wanted_view(data.get("wanted"))
-            return attrs
-        if key == "activity":
-            _state, attrs = activity_view(data.get("activity"))
-            return attrs
-        return None
+            _count, attrs = pending_view(data.get("requests"), **context)
+        elif key == "wanted":
+            _count, attrs = wanted_view(data.get("wanted"), **context)
+        elif key == "activity":
+            _state, attrs = activity_view(data.get("activity"), **context)
+        else:
+            return None
+        return {"omnarr_role": key, "entry_id": self._entry.entry_id, **attrs}
+
+    def _artwork_context(self) -> dict[str, str]:
+        return {"entry_id": self._entry.entry_id, "token": self.coordinator.cover_token}

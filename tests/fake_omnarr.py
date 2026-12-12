@@ -25,6 +25,9 @@ class FakeOmnarr:
         self.activity_body: dict = {}
         self.search_body: dict = {"total": 0, "offset": 0, "items": [], "facets": {}}
         self.post_body: dict = {"ok": True, "id": 1}
+        self.cover_bytes = b"\xff\xd8\xff\xd9"
+        self.cover_type = "image/jpeg"
+        self.cover_status = 200
         self.rate_limit_paths: set[str] = set()
         self.hold_login = False
         self.login_started = asyncio.Event()
@@ -97,6 +100,10 @@ class FakeOmnarr:
             return web.json_response(self.wanted_body)
         if api_path == "/api/activity":
             return web.json_response(self.activity_body)
+        if api_path.startswith("/api/cover/"):
+            if self.cover_status != 200:
+                return web.Response(status=self.cover_status, headers={"Location": "http://127.0.0.1/secret"})
+            return web.Response(body=self.cover_bytes, content_type=self.cover_type)
         if request.method == "POST" and api_path in {
             "/api/request/screen",
             "/api/request/game",
