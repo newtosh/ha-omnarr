@@ -98,27 +98,47 @@ Home Assistant proxies it at `/api/omnarr/{entry_id}/cover/{key}?token=...`. The
 
 `omnarr.search`, the pending, wanted, and activity attributes, and the `omnarr/info` websocket command add `artwork_url` when Omnarr returns `cover`, `poster`, `thumb`, `unit_key`, or `cover_key`. An `api/cover/...` path becomes the proxy URL. A normal `https://` poster (for example a TMDB image) is left as-is. The reachable entity also exposes `base_url`, `entry_id`, `cover_token`, and `artwork_url_template` so the card does not need extra configuration.
 
-## Media tab card
+## Media tab cards
 
-The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js?v=0.2.1` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource.
+The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js?v=0.3.0` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource. That file defines both cards.
 
-If the card does not appear in the picker, add a dashboard resource manually:
+If a card does not appear in the picker, add a dashboard resource manually:
 
 - URL: `/omnarr/omnarr-search-card.js`
 - Type: JavaScript module
 
-Add it to the view you use as the Media tab:
+### Search
 
 ```yaml
 type: custom:omnarr-search-card
-# entry_id: abc123   # only when more than one Omnarr is configured
+show_header: true   # default. false hides the title, Online pill, and Pending / Wanted counters
+show_links: false   # default. true also lists Movies, TV, Books, and Comics
+# entry_id: abc123  # only when more than one Omnarr is configured
 ```
 
-The card shows the instance status, live Pending and Wanted counts, and jumps straight into Omnarr: **Open Omnarr**, **Movies** (`#kind=movie`), **TV** (`#kind=tv`), **Books** (`#kind=book`), and **Comics** (`#kind=comic`). Tabs are **Search**, **Recent** (activity), and **Requests** (pending requests and wanted items).
+`show_header` defaults to true. Set it to false when the dashboard heading already shows Online, Pending, and Wanted.
 
-Each hit is a poster card. The image is `artwork_url` (lazy-loaded, with an icon when there is no cover). The title, author or year, and kind, format, source, and status are on the card. **Open in Omnarr** uses `#work={id}` when the item has a work id, otherwise `#q=` plus the title, so the tap lands in Omnarr's own UI.
+`show_links` defaults to false (`compact` is the same). The card then shows one text link, **Open Omnarr ↗**, at the top right of the header. With the header hidden, that link sits on the right of the Search / Recent / Requests tabs. `show_links: true` adds **Movies** (`#kind=movie`), **TV** (`#kind=show`), **Books** (`#kind=book`), and **Comics** (`#kind=comic`), each with ↗.
+
+Tabs are **Search**, **Recent** (activity), and **Requests** (pending requests and wanted items).
+
+Each hit is a poster row. The image is `artwork_url` (lazy-loaded, with an icon when there is no cover). The title, author or year, and kind, format, source, and status are on the row. **Open in Omnarr** uses `#work={id}` when the item has a work id, otherwise `#q=` plus the title, so the tap lands in Omnarr's own UI.
 
 Search calls `omnarr.search`. **Request** opens a confirmation step (TMDB id, platform, or book format). Nothing is submitted until **Confirm request**, which calls `omnarr.request`.
+
+### Recently added
+
+```yaml
+type: custom:omnarr-recent-card
+# title: Recently added
+default_kind: all   # all, movie, tv, book, or comic. tv searches kind show
+limit: 12
+# columns: 4        # omit for 2 columns on a narrow card and 4 on a wide one
+show_tabs: true
+# entry_id: abc123
+```
+
+The card calls `omnarr.search` with an empty `query`, `sort: added`, and `order: desc`. Tabs are **All**, **Movies**, **TV**, **Books**, and **Comics**. The same work is shown once (`work_id`, or the same title, kind, and year). Posters are 2:3, use the proxied `artwork_url`, and show a placeholder when a work has no cover. The caption is the title plus year, author, and kind. A poster opens that work in Omnarr (`#work=`, or `#q=` plus the title) in a new tab. **Refresh** loads the shelf again. The card also shows loading, empty, and offline states.
 
 ## Development
 
