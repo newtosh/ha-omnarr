@@ -1,5 +1,7 @@
 # Omnarr for Home Assistant
 
+> **Unofficial community integration** — not affiliated with or endorsed by [tamengual/omnarr](https://github.com/tamengual/omnarr).
+
 Custom integration that signs in to [Omnarr 1.1.0](https://github.com/tamengual/omnarr) with the `omnarr_session` cookie and exposes the library to Home Assistant. Omnarr 1.1.0 has no API key. Login is `POST {base}/api/auth/login`, which sets a 90-day httponly cookie scoped to the install path (`/` or `/omnarr/`).
 
 Example base URL: `https://omnarr.example.com/omnarr`
@@ -9,7 +11,7 @@ Example base URL: `https://omnarr.example.com/omnarr`
 1. In HACS, open **Integrations**.
 2. Open the menu and choose **Custom repositories**.
 3. Add `https://github.com/newtosh/ha-omnarr` as category **Integration**.
-4. Download **Omnarr** and restart Home Assistant.
+4. Download **Omnarr for Home Assistant** and restart Home Assistant.
 
 The repository layout HACS expects is `custom_components/omnarr` plus `hacs.json` at the root.
 
@@ -25,7 +27,7 @@ The password is stored in the config entry, the same way other Home Assistant in
 
 ## Configuration
 
-Settings → Devices & services → Add integration → **Omnarr**.
+Settings → Devices & services → Add integration → **Omnarr for Home Assistant**.
 
 | Field | Required | Meaning |
 | --- | --- | --- |
@@ -98,7 +100,7 @@ Home Assistant proxies it at `/api/omnarr/{entry_id}/cover/{key}?token=...`. The
 
 ## Media tab card
 
-The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js?v=0.2.0` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource.
+The integration serves `omnarr-search-card.js` at `/omnarr/omnarr-search-card.js?v=0.2.1` and registers it with the frontend, so a normal Home Assistant install does not need a separate dashboard resource.
 
 If the card does not appear in the picker, add a dashboard resource manually:
 
