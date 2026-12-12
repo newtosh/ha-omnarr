@@ -35,6 +35,8 @@ from .http import async_register_http
 
 _LOGGER = logging.getLogger(__name__)
 
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
 
 async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
     """Register the Lovelace card, the cover proxy, and omnarr/info."""

@@ -1,6 +1,7 @@
 {
   "domain": "omnarr",
   "name": "Omnarr for Home Assistant",
+  "categories": ["media_entertainment"],
   "codeowners": ["@newtosh"],
   "config_flow": true,
   "dependencies": ["http"],
